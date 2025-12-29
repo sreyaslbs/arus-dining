@@ -1,0 +1,29 @@
+/* Settings Category Sections */
+.settings-category-section {
+    margin-bottom: var(--spacing-lg);
+}
+
+.settings-category-header {
+    background: linear-gradient(135deg, var(--bg-tertiary), var(--bg-secondary));
+    padding: var(--spacing-md);
+    border-radius: var(--border-radius) var(--border-radius) 0 0;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: none;
+}
+
+.settings-category-header h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--primary);
+    margin: 0;
+}
+
+.settings-category-items {
+    background: var(--bg-glass);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 0 0 var(--border-radius) var(--border-radius);
+    padding: var(--spacing-md);
+    display: grid;
+    gap: var(--spacing-sm);
+}

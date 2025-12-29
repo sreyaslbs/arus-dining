@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Aru Kitchen</title>
+
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#0EA5E9">
+    <meta name="description" content="Order management system for The Aru Kitchen">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Aru Kitchen">
+
+    <!-- Manifest -->
+    <link rel="manifest" href="manifest.json">
+
+    <!-- Icons -->
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-content">
+                <h1 class="app-title">The Aru Kitchen</h1>
+                <p class="app-subtitle">Authentic Indian Dining</p>
+            </div>
+        </header>
+
+        <!-- Tab Navigation -->
+        <nav class="tab-nav">
+            <button class="tab-btn active" data-tab="take-order">
+                <span class="tab-icon">📝</span>
+                <span class="tab-label">Take Order</span>
+            </button>
+            <button class="tab-btn" data-tab="orders">
+                <span class="tab-icon">📋</span>
+                <span class="tab-label">Orders</span>
+            </button>
+            <button class="tab-btn" data-tab="settings">
+                <span class="tab-icon">⚙️</span>
+                <span class="tab-label">Settings</span>
+            </button>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Take Order Tab -->
+            <div class="tab-content active" id="take-order">
+                <div class="welcome-section">
+                    <h2>Welcome! Ready to take an order?</h2>
+                    <button class="btn btn-primary btn-large" id="startOrderBtn">
+                        <span class="btn-icon">🍽️</span>
+                        Take Order
+                    </button>
+                </div>
+
+                <!-- Menu Section (Hidden initially) -->
+                <div class="menu-section hidden" id="menuSection">
+                    <div class="menu-header">
+                        <div class="table-info">
+                            <span class="table-badge" id="currentTableBadge">Table 1</span>
+                        </div>
+                        <button class="btn btn-secondary btn-sm" id="changeTableBtn">Change Table</button>
+                    </div>
+
+                    <div class="menu-categories" id="menuCategories">
+                        <!-- Menu items will be dynamically loaded -->
+                    </div>
+
+                    <!-- Floating Basket Button -->
+                    <button class="floating-basket" id="basketBtn">
+                        <span class="basket-icon">🛒</span>
+                        <span class="basket-count" id="basketCount">0</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Orders Tab -->
+            <div class="tab-content" id="orders">
+                <div class="orders-header">
+                    <h2>Active Orders</h2>
+                    <div class="orders-controls" style="gap: 10px;">
+                        <button class="toggle-history-btn" id="resetOrdersBtn"
+                            style="border-color: var(--danger); color: var(--danger);">
+                            <span class="history-icon">⚠️</span>
+                            <span class="history-label">Reset All Orders</span>
+                        </button>
+                        <button class="toggle-history-btn" id="toggleHistoryBtn">
+                            <span class="history-icon">📜</span>
+                            <span class="history-label">View History</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="orders-table-header">
+                    <div>Table</div>
+                    <div>Items</div>
+                    <div style="text-align: right;">Total</div>
+                    <div style="text-align: center;">Status</div>
+                    <div style="text-align: right;">Actions</div>
+                </div>
+
+                <div class="orders-list" id="ordersList">
+                    <div class="empty-state">
+                        <span class="empty-icon">📭</span>
+                        <p>No active orders yet</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings Tab -->
+            <div class="tab-content" id="settings">
+                <div class="settings-header">
+                    <h2>Menu Management</h2>
+                    <button class="btn btn-primary" id="addFoodItemBtn">
+                        <span class="btn-icon">➕</span>
+                        Add Food Item
+                    </button>
+                </div>
+                <div class="food-items-list" id="foodItemsList">
+                    <!-- Food items will be dynamically loaded -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Table Selection Modal -->
+    <div class="modal" id="tableModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Select Table</h3>
+                <button class="modal-close" data-modal="tableModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="table-grid" id="tableGrid">
+                    <!-- Tables will be dynamically generated -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Basket Summary Modal -->
+    <div class="modal" id="basketModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Order Summary</h3>
+                <button class="modal-close" data-modal="basketModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="basket-items" id="basketItems">
+                    <!-- Basket items will be shown here -->
+                </div>
+                <div class="basket-total">
+                    <span>Total:</span>
+                    <span class="total-amount" id="basketTotal">₹0</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-modal="basketModal">Continue Shopping</button>
+                <button class="btn btn-primary" id="confirmOrderBtn">Confirm Order</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add/Edit Food Item Modal -->
+    <div class="modal" id="foodItemModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="foodItemModalTitle">Add Food Item</h3>
+                <button class="modal-close" data-modal="foodItemModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="foodItemForm">
+                    <div class="form-group">
+                        <label for="foodName">Food Name</label>
+                        <input type="text" id="foodName" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="foodCategory">Category</label>
+                        <select id="foodCategory" required>
+                            <option value="Breakfast">Breakfast</option>
+                            <option value="Lunch">Lunch</option>
+                            <option value="Biriyani">Biriyani</option>
+                            <option value="Starters">Starters</option>
+                            <option value="Curries">Curries</option>
+                            <option value="Tea/Coffee">Tea/Coffee</option>
+                            <option value="Juices">Juices</option>
+                            <option value="Dessert">Dessert</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="foodPrice">Price (₹)</label>
+                        <input type="number" id="foodPrice" min="0" step="1" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-modal="foodItemModal">Cancel</button>
+                <button class="btn btn-primary" id="saveFoodItemBtn">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bill/Receipt Modal -->
+    <div class="modal" id="billModal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>Bill Receipt</h3>
+                <button class="modal-close" data-modal="billModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="receipt" id="receiptContent">
+                    <!-- Receipt will be generated here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-modal="billModal">Close</button>
+                <button class="btn btn-primary" id="printBillBtn">🖨️ Print Bill</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <script src="app.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,774 @@
+// Firebase Configuration
+const firebaseConfig = {
+    apiKey: "AIzaSyCBfFGAtDdrXQfniDfNib9BMSFM_4U-M2Q",
+    authDomain: "arushi-dining.firebaseapp.com",
+    databaseURL: "https://arushi-dining-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "arushi-dining",
+    storageBucket: "arushi-dining.firebasestorage.app",
+    messagingSenderId: "590305209404",
+    appId: "1:590305209404:web:45496a7c8c8197283aa739"
+};
+
+// Initialize Firebase
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// Application State
+const state = {
+    currentTable: null,
+    basket: {},
+    orders: {},
+    menuItems: {},
+    editingFoodItemId: null
+};
+
+// Custom Menu Data for Arus Dining
+const sampleMenu = {
+    "Breakfast": [
+        { name: "Idli", price: 30 },
+        { name: "Dosa", price: 30 },
+        { name: "Masala Dosa", price: 50 },
+        { name: "Chappati", price: 30 },
+        { name: "Poori", price: 30 },
+        { name: "Porotta", price: 30 },
+        { name: "Iddi Appam", price: 30 },
+        { name: "Vellayappam", price: 30 }
+    ],
+    "Lunch": [
+        { name: "Veg Meals", price: 70 },
+        { name: "Fish Meals", price: 90 },
+        { name: "Chicken Meals", price: 100 }
+    ],
+    "Biriyani": [
+        { name: "Veg Biriyani", price: 100 },
+        { name: "Egg Biriyani", price: 120 },
+        { name: "Chicken Biriyani", price: 150 },
+        { name: "Mutton Biriyani", price: 200 },
+        { name: "Beef Biriyani", price: 150 },
+        { name: "Kalmakazha Biriyani", price: 200 }
+    ],
+    "Starters": [
+        { name: "Paneer Fry", price: 150 },
+        { name: "Veg Mini Shots", price: 200 },
+        { name: "Gobi Manchurian", price: 150 },
+        { name: "Mushroom Fry", price: 150 },
+        { name: "Veg Special Fry", price: 150 },
+        { name: "Sunny Side Up", price: 20 },
+        { name: "Omelette", price: 30 },
+        { name: "Egg Bhurjee", price: 30 },
+        { name: "Fish Fry", price: 200 },
+        { name: "Mini Chicken Shots", price: 200 },
+        { name: "Chicken 65", price: 200 },
+        { name: "Chicken Lolipop", price: 200 },
+        { name: "Chilly Chicken", price: 200 },
+        { name: "Beef Dry Fry", price: 200 },
+        { name: "Mutton Sukka", price: 300 }
+    ],
+    "Curries": [
+        { name: "Paneer Butter Masala", price: 200 },
+        { name: "Mushroom Masala", price: 200 },
+        { name: "Mixed Veg Masala", price: 200 },
+        { name: "Aloo Matar Masala", price: 200 },
+        { name: "Aloo Bhajee", price: 100 },
+        { name: "Chicken Masala", price: 200 },
+        { name: "Butter Chicken", price: 200 },
+        { name: "Beef Curry", price: 200 },
+        { name: "Fish Curry", price: 200 },
+        { name: "Fish Molly", price: 300 },
+        { name: "Mutton Curry", price: 300 }
+    ],
+    "Tea/Coffee": [
+        { name: "Tea", price: 15 },
+        { name: "Coffee", price: 20 },
+        { name: "Lime Tea", price: 15 },
+        { name: "Green Tea", price: 20 },
+        { name: "Ginger Tea", price: 20 }
+    ],
+    "Juices": [
+        { name: "Lime Juice", price: 20 },
+        { name: "Lime Soda", price: 30 },
+        { name: "Mint Lime", price: 30 },
+        { name: "Orange Juice", price: 50 },
+        { name: "Pineapple Juice", price: 50 },
+        { name: "Grape Juice", price: 50 },
+        { name: "Mix Fruit Juice", price: 50 }
+    ],
+    "Dessert": [
+        { name: "Ice Cream", price: 50 },
+        { name: "Gulab Jamun", price: 50 },
+        { name: "Jalebi", price: 50 },
+        { name: "Rasgulla", price: 50 },
+        { name: "Brownie", price: 100 }
+    ]
+};
+
+// Initialize App
+function initializeApp() {
+    loadMenuFromFirebase();
+    loadOrdersFromFirebase();
+    setupEventListeners();
+    generateTableGrid();
+
+    // Register Service Worker
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js')
+            .then(reg => console.log('Service Worker registered'))
+            .catch(err => console.log('Service Worker registration failed'));
+    }
+}
+
+// Setup Event Listeners
+function setupEventListeners() {
+    // Tab Navigation
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // Modal Close Buttons
+    document.querySelectorAll('.modal-close').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.modal));
+    });
+
+    // Close modal on backdrop click
+    document.querySelectorAll('.modal').forEach(modal => {
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                closeModal(modal.id);
+            }
+        });
+    });
+
+    // Take Order Button
+    document.getElementById('startOrderBtn').addEventListener('click', () => {
+        openModal('tableModal');
+    });
+
+    // Change Table Button
+    document.getElementById('changeTableBtn').addEventListener('click', () => {
+        openModal('tableModal');
+    });
+
+    // Basket Button
+    document.getElementById('basketBtn').addEventListener('click', showBasketSummary);
+
+    // Confirm Order Button
+    document.getElementById('confirmOrderBtn').addEventListener('click', confirmOrder);
+
+    // Add Food Item Button
+    document.getElementById('addFoodItemBtn').addEventListener('click', () => {
+        state.editingFoodItemId = null;
+        document.getElementById('foodItemModalTitle').textContent = 'Add Food Item';
+        document.getElementById('foodItemForm').reset();
+        openModal('foodItemModal');
+    });
+
+    // Save Food Item Button
+    document.getElementById('saveFoodItemBtn').addEventListener('click', saveFoodItem);
+
+    // Print Bill Button
+    document.getElementById('printBillBtn').addEventListener('click', () => {
+        window.print();
+    });
+}
+
+// Tab Switching
+function switchTab(tabName) {
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+    document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
+    document.getElementById(tabName).classList.add('active');
+
+    if (tabName === 'orders') {
+        renderOrders();
+    } else if (tabName === 'settings') {
+        renderFoodItemsList();
+    }
+}
+
+// Modal Functions
+function openModal(modalId) {
+    document.getElementById(modalId).classList.add('active');
+}
+
+function closeModal(modalId) {
+    document.getElementById(modalId).classList.remove('active');
+}
+
+// Generate Table Grid
+function generateTableGrid() {
+    const tableGrid = document.getElementById('tableGrid');
+    tableGrid.innerHTML = '';
+
+    for (let i = 1; i <= 10; i++) {
+        const tableCard = document.createElement('div');
+        tableCard.className = 'table-card';
+
+        // Check if table has active order
+        const hasOrder = Object.values(state.orders).some(order =>
+            order.table === `Table ${i}` && !order.completed
+        );
+
+        if (hasOrder) {
+            tableCard.classList.add('occupied');
+        }
+
+        tableCard.innerHTML = `
+            <div class="table-number">Table ${i}</div>
+            <div class="table-status">${hasOrder ? 'Occupied' : 'Available'}</div>
+        `;
+
+        tableCard.addEventListener('click', () => selectTable(`Table ${i}`));
+        tableGrid.appendChild(tableCard);
+    }
+}
+
+// Select Table
+function selectTable(tableName) {
+    state.currentTable = tableName;
+    state.basket = {};
+
+    document.getElementById('currentTableBadge').textContent = tableName;
+    document.querySelector('.welcome-section').style.display = 'none';
+    document.getElementById('menuSection').classList.remove('hidden');
+
+    closeModal('tableModal');
+    updateBasketCount();
+    renderMenu();
+}
+
+// Load Menu from Firebase
+function loadMenuFromFirebase() {
+    db.ref('menuItems').once('value', (snapshot) => {
+        const data = snapshot.val();
+
+        if (data) {
+            state.menuItems = data;
+        } else {
+            // Initialize with sample data
+            state.menuItems = {};
+            Object.keys(sampleMenu).forEach(category => {
+                sampleMenu[category].forEach(item => {
+                    const id = Date.now() + Math.random();
+                    state.menuItems[id] = {
+                        id,
+                        name: item.name,
+                        category: category,
+                        price: item.price
+                    };
+                });
+            });
+            db.ref('menuItems').set(state.menuItems);
+        }
+
+        renderMenu();
+    });
+}
+
+// Render Menu
+function renderMenu() {
+    const menuCategories = document.getElementById('menuCategories');
+    menuCategories.innerHTML = '';
+
+    if (Object.keys(state.menuItems).length === 0) {
+        menuCategories.innerHTML = `
+            <div class="empty-state">
+                <span class="empty-icon">📋</span>
+                <p>No menu items available. Please go to Settings and click "Populate Database".</p>
+            </div>
+        `;
+        return;
+    }
+
+    const categorizedItems = {};
+    Object.values(state.menuItems).forEach(item => {
+        if (!categorizedItems[item.category]) {
+            categorizedItems[item.category] = [];
+        }
+        categorizedItems[item.category].push(item);
+    });
+
+    Object.keys(categorizedItems).sort().forEach(category => {
+        const categoryDiv = document.createElement('div');
+        categoryDiv.className = 'menu-category';
+
+        const categoryHeader = document.createElement('div');
+        categoryHeader.className = 'category-header';
+        categoryHeader.innerHTML = `
+            <span class="category-name">${getCategoryIcon(category)} ${category}</span>
+            <span class="category-toggle">▼</span>
+        `;
+
+        categoryHeader.addEventListener('click', () => {
+            categoryHeader.classList.toggle('collapsed');
+            categoryItems.style.display = categoryHeader.classList.contains('collapsed') ? 'none' : 'grid';
+        });
+
+        const categoryItems = document.createElement('div');
+        categoryItems.className = 'category-items';
+
+        categorizedItems[category].forEach(item => {
+            const menuItem = document.createElement('div');
+            menuItem.className = 'menu-item';
+
+            const quantity = state.basket[item.id]?.quantity || 0;
+
+            menuItem.innerHTML = `
+                <div class="item-info">
+                    <div class="item-name">${item.name}</div>
+                    <div class="item-price">₹${item.price}</div>
+                </div>
+                <div class="item-controls">
+                    <div class="quantity-control">
+                        <button class="qty-btn" onclick="updateBasket('${item.id}', -1)">−</button>
+                        <span class="qty-display" id="qty-${item.id}">${quantity}</span>
+                        <button class="qty-btn" onclick="updateBasket('${item.id}', 1)">+</button>
+                    </div>
+                </div>
+            `;
+
+            categoryItems.appendChild(menuItem);
+        });
+
+        categoryDiv.appendChild(categoryHeader);
+        categoryDiv.appendChild(categoryItems);
+        menuCategories.appendChild(categoryDiv);
+    });
+}
+
+// Get Category Icon
+function getCategoryIcon(category) {
+    const icons = {
+        'Breakfast': '🌅',
+        'Lunch': '🍱',
+        'Biriyani': '🍚',
+        'Starters': '🥗',
+        'Curries': '🍛',
+        'Tea/Coffee': '☕',
+        'Juices': '🧃',
+        'Dessert': '🍰'
+    };
+    return icons[category] || '🍽️';
+}
+
+// Update Basket
+function updateBasket(itemId, change) {
+    const item = state.menuItems[itemId];
+    if (!item) return;
+
+    if (!state.basket[itemId]) {
+        state.basket[itemId] = { ...item, quantity: 0 };
+    }
+
+    state.basket[itemId].quantity += change;
+
+    if (state.basket[itemId].quantity <= 0) {
+        delete state.basket[itemId];
+    }
+
+    updateBasketCount();
+
+    // Update display
+    const qtyDisplay = document.getElementById(`qty-${itemId}`);
+    if (qtyDisplay) {
+        qtyDisplay.textContent = state.basket[itemId]?.quantity || 0;
+    }
+}
+
+// Update Basket Count
+function updateBasketCount() {
+    const count = Object.values(state.basket).reduce((sum, item) => sum + item.quantity, 0);
+    document.getElementById('basketCount').textContent = count;
+}
+
+// Show Basket Summary
+function showBasketSummary() {
+    const basketItems = document.getElementById('basketItems');
+    basketItems.innerHTML = '';
+
+    if (Object.keys(state.basket).length === 0) {
+        basketItems.innerHTML = '<div class="empty-state"><p>Your basket is empty</p></div>';
+        document.getElementById('basketTotal').textContent = '₹0';
+        openModal('basketModal');
+        return;
+    }
+
+    let total = 0;
+
+    Object.values(state.basket).forEach(item => {
+        const itemTotal = item.price * item.quantity;
+        total += itemTotal;
+
+        const basketItem = document.createElement('div');
+        basketItem.className = 'basket-item';
+        basketItem.innerHTML = `
+            <div class="basket-item-info">
+                <div class="basket-item-name">${item.name}</div>
+                <div class="basket-item-details">₹${item.price} × ${item.quantity}</div>
+            </div>
+            <div class="basket-item-price">₹${itemTotal}</div>
+        `;
+        basketItems.appendChild(basketItem);
+    });
+
+    document.getElementById('basketTotal').textContent = `₹${total}`;
+    openModal('basketModal');
+}
+
+// Confirm Order
+function confirmOrder() {
+    if (Object.keys(state.basket).length === 0) {
+        alert('Please add items to your basket');
+        return;
+    }
+
+    const orderId = Date.now();
+    const order = {
+        id: orderId,
+        table: state.currentTable,
+        items: { ...state.basket },
+        timestamp: new Date().toISOString(),
+        completed: false
+    };
+
+    state.orders[orderId] = order;
+    db.ref(`orders/${orderId}`).set(order);
+
+    // Reset basket and go to orders tab
+    state.basket = {};
+    updateBasketCount();
+    closeModal('basketModal');
+
+    // Reset to welcome screen
+    document.querySelector('.welcome-section').style.display = 'block';
+    document.getElementById('menuSection').classList.add('hidden');
+    state.currentTable = null;
+
+    // Switch to orders tab
+    switchTab('orders');
+
+    alert('Order confirmed successfully!');
+}
+
+// Load Orders from Firebase
+function loadOrdersFromFirebase() {
+    db.ref('orders').on('value', (snapshot) => {
+        const data = snapshot.val();
+        state.orders = data || {};
+        renderOrders();
+        generateTableGrid(); // Update table status
+    });
+}
+
+// Render Orders
+function renderOrders() {
+    const ordersList = document.getElementById('ordersList');
+    ordersList.innerHTML = '';
+
+    const activeOrders = Object.values(state.orders).filter(order => !order.completed);
+
+    if (activeOrders.length === 0) {
+        ordersList.innerHTML = `
+            <div class="empty-state">
+                <span class="empty-icon">📭</span>
+                <p>No active orders yet</p>
+            </div>
+        `;
+        return;
+    }
+
+    activeOrders.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)).forEach(order => {
+        const orderCard = document.createElement('div');
+        orderCard.className = 'order-card';
+
+        const orderTime = new Date(order.timestamp).toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+
+        let total = 0;
+        let itemsHTML = '';
+
+        Object.values(order.items).forEach(item => {
+            const itemTotal = item.price * item.quantity;
+            total += itemTotal;
+            const deliveredClass = item.delivered ? 'delivered' : '';
+
+            itemsHTML += `
+                <div class="order-item ${deliveredClass}">
+                    <span class="order-item-name">${item.name}</span>
+                    <span class="order-item-qty">× ${item.quantity}</span>
+                    <span class="order-item-price">₹${itemTotal}</span>
+                </div>
+            `;
+        });
+
+        orderCard.innerHTML = `
+            <div class="order-header">
+                <div class="order-table">${order.table}</div>
+                <div class="order-time">${orderTime}</div>
+            </div>
+            <div class="order-items">
+                ${itemsHTML}
+            </div>
+            <div class="order-footer">
+                <div class="order-total">Total: ₹${total}</div>
+                <div class="order-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="editOrder('${order.id}')">✏️ Edit</button>
+                    <button class="btn btn-success btn-sm" onclick="markAsDelivered('${order.id}')">✓ Delivered</button>
+                    <button class="btn btn-primary btn-sm" onclick="generateBill('${order.id}')">🧾 Bill</button>
+                </div>
+            </div>
+        `;
+
+        ordersList.appendChild(orderCard);
+    });
+}
+
+// Edit Order
+function editOrder(orderId) {
+    const order = state.orders[orderId];
+    if (!order) return;
+
+    state.currentTable = order.table;
+    state.basket = { ...order.items };
+
+    document.getElementById('currentTableBadge').textContent = order.table;
+    document.querySelector('.welcome-section').style.display = 'none';
+    document.getElementById('menuSection').classList.remove('hidden');
+
+    updateBasketCount();
+    renderMenu(); // Re-render to show current quantities
+
+    switchTab('take-order');
+
+    // Delete old order
+    db.ref(`orders/${orderId}`).remove();
+    delete state.orders[orderId];
+}
+
+// Mark as Delivered
+function markAsDelivered(orderId) {
+    const order = state.orders[orderId];
+    if (!order) return;
+
+    // Mark all items as delivered
+    Object.keys(order.items).forEach(itemId => {
+        order.items[itemId].delivered = true;
+    });
+
+    db.ref(`orders/${orderId}/items`).set(order.items);
+    renderOrders();
+}
+
+// Generate Bill
+function generateBill(orderId) {
+    const order = state.orders[orderId];
+    if (!order) return;
+
+    const receiptContent = document.getElementById('receiptContent');
+
+    const orderTime = new Date(order.timestamp).toLocaleString('en-IN');
+
+    let total = 0;
+    let itemsHTML = '';
+
+    Object.values(order.items).forEach(item => {
+        const itemTotal = item.price * item.quantity;
+        total += itemTotal;
+
+        itemsHTML += `
+            <div class="receipt-item">
+                <span>${item.name} × ${item.quantity}</span>
+                <span>₹${itemTotal}</span>
+            </div>
+        `;
+    });
+
+    receiptContent.innerHTML = `
+        <div class="receipt-header">
+            <div class="receipt-title">🍛 Arus Dining</div>
+            <div>Indian Restaurant</div>
+            <div>Thank you for dining with us!</div>
+        </div>
+        <div class="receipt-info">
+            <div><span>Table:</span><span>${order.table}</span></div>
+            <div><span>Date:</span><span>${orderTime}</span></div>
+            <div><span>Order #:</span><span>${order.id}</span></div>
+        </div>
+        <div class="receipt-items">
+            ${itemsHTML}
+        </div>
+        <div class="receipt-footer">
+            <div class="receipt-total">
+                <span>TOTAL:</span>
+                <span>₹${total}</span>
+            </div>
+            <div class="receipt-thanks">
+                Visit us again! 🙏
+            </div>
+        </div>
+    `;
+
+    openModal('billModal');
+
+    // Mark order as completed
+    order.completed = true;
+    db.ref(`orders/${orderId}/completed`).set(true);
+}
+
+// Save Food Item
+function saveFoodItem() {
+    const name = document.getElementById('foodName').value.trim();
+    const category = document.getElementById('foodCategory').value;
+    const price = parseInt(document.getElementById('foodPrice').value);
+
+    if (!name || !category || !price) {
+        alert('Please fill all fields');
+        return;
+    }
+
+    const itemId = state.editingFoodItemId || Date.now() + Math.random();
+
+    const foodItem = {
+        id: itemId,
+        name,
+        category,
+        price
+    };
+
+    state.menuItems[itemId] = foodItem;
+    db.ref(`menuItems/${itemId}`).set(foodItem);
+
+    closeModal('foodItemModal');
+    renderMenu();
+    renderFoodItemsList();
+}
+
+// Render Food Items List (Settings) - UPDATED WITH CATEGORY GROUPING
+function renderFoodItemsList() {
+    const foodItemsList = document.getElementById('foodItemsList');
+    foodItemsList.innerHTML = '';
+
+    if (Object.keys(state.menuItems).length === 0) {
+        foodItemsList.innerHTML = `
+            <div class="empty-state">
+                <span class="empty-icon">📋</span>
+                <p>No menu items yet. Click "Populate Database" to load the menu.</p>
+            </div>
+        `;
+        return;
+    }
+
+    // Group items by category
+    const categorizedItems = {};
+    Object.values(state.menuItems).forEach(item => {
+        if (!categorizedItems[item.category]) {
+            categorizedItems[item.category] = [];
+        }
+        categorizedItems[item.category].push(item);
+    });
+
+    // Sort categories and render each
+    Object.keys(categorizedItems).sort().forEach(category => {
+        const categorySection = document.createElement('div');
+        categorySection.className = 'settings-category-section';
+
+        const categoryHeader = document.createElement('div');
+        categoryHeader.className = 'settings-category-header';
+        categoryHeader.innerHTML = `
+            <h3>${getCategoryIcon(category)} ${category} (${categorizedItems[category].length} items)</h3>
+        `;
+
+        const categoryItems = document.createElement('div');
+        categoryItems.className = 'settings-category-items';
+
+        // Sort items within category
+        categorizedItems[category].sort((a, b) => a.name.localeCompare(b.name)).forEach(item => {
+            const foodItemCard = document.createElement('div');
+            foodItemCard.className = 'food-item-card';
+
+            foodItemCard.innerHTML = `
+                <div class="food-item-details">
+                    <div class="food-item-name">${item.name}</div>
+                    <div class="food-item-meta">
+                        <span class="food-item-price">₹${item.price}</span>
+                    </div>
+                </div>
+                <div class="food-item-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="editFoodItem('${item.id}')">✏️ Edit</button>
+                    <button class="btn btn-danger btn-sm" onclick="deleteFoodItem('${item.id}')">🗑️ Delete</button>
+                </div>
+            `;
+
+            categoryItems.appendChild(foodItemCard);
+        });
+
+        categorySection.appendChild(categoryHeader);
+        categorySection.appendChild(categoryItems);
+        foodItemsList.appendChild(categorySection);
+    });
+}
+
+// Edit Food Item
+function editFoodItem(itemId) {
+    const item = state.menuItems[itemId];
+    if (!item) return;
+
+    state.editingFoodItemId = itemId;
+
+    document.getElementById('foodItemModalTitle').textContent = 'Edit Food Item';
+    document.getElementById('foodName').value = item.name;
+    document.getElementById('foodCategory').value = item.category;
+    document.getElementById('foodPrice').value = item.price;
+
+    openModal('foodItemModal');
+}
+
+// Delete Food Item
+function deleteFoodItem(itemId) {
+    if (!confirm('Are you sure you want to delete this item?')) return;
+
+    delete state.menuItems[itemId];
+    db.ref(`menuItems/${itemId}`).remove();
+
+    renderMenu();
+    renderFoodItemsList();
+}
+
+// Populate Database with Sample Menu
+function populateDatabase() {
+    if (!confirm('This will replace all existing menu items with the Arus Dining menu. Continue?')) {
+        return;
+    }
+
+    // Clear existing menu items
+    state.menuItems = {};
+
+    // Add all items from sampleMenu
+    Object.keys(sampleMenu).forEach(category => {
+        sampleMenu[category].forEach(item => {
+            const id = Date.now() + Math.random();
+            state.menuItems[id] = {
+                id,
+                name: item.name,
+                category: category,
+                price: item.price
+            };
+        });
+    });
+
+    // Save to Firebase
+    db.ref('menuItems').set(state.menuItems)
+        .then(() => {
+            alert('Database populated successfully with ' + Object.keys(state.menuItems).length + ' items!');
+            renderMenu();
+            renderFoodItemsList();
+        })
+        .catch((error) => {
+            alert('Error populating database: ' + error.message);
+        });
+}
+
+// Initialize app when DOM is loaded
+document.addEventListener('DOMContentLoaded', initializeApp);
